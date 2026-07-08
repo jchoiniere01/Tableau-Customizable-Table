@@ -1,0 +1,104 @@
+export type Align = 'left' | 'center' | 'right';
+export type ValueColorMode = 'static' | 'rules' | 'field';
+export type VisibilityMode = 'always' | 'rules' | 'field';
+
+export interface ValueColorRule {
+  operator: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'between';
+  value?: string | number;
+  value2?: string | number;
+  color: string;
+}
+
+export interface VisibilityRule {
+  operator: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte';
+  value: string | number;
+}
+
+export interface TableColumnConfig {
+  id: string;
+  fieldName: string;
+  label: string;
+  enabled: boolean;
+  width?: number;
+  height?: number;
+
+  align?: Align;
+
+  fontFamily?: string;
+  fontSize?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+
+  showCellBorder?: boolean;
+  cellBorderColor?: string;
+  cellBorderWidth?: number;
+
+  headerFontFamily?: string;
+  headerFontSize?: number;
+  headerBold?: boolean;
+  headerItalic?: boolean;
+  headerUnderline?: boolean;
+
+  showHeaderBorder?: boolean;
+  headerBorderColor?: string;
+  headerBorderWidth?: number;
+
+  headerBgColor?: string;
+  headerTextColor?: string;
+
+  sortable?: boolean;
+  searchable?: boolean;
+
+  valueColorMode?: 'none' | 'static' | 'field' | 'rules';
+  staticValueColor?: string;
+  valueColorField?: string;
+  valueColorRules?: ValueColorRule[];
+
+  visibilityMode?: 'always' | 'field' | 'rules';
+  visibilityField?: string;
+  visibilityRules?: VisibilityRule[];
+  headerWrapText?: boolean;
+  wrapText?: boolean;
+}
+
+export interface TableSettings {
+  worksheetName: string;
+  pageSize: number;
+  rowHeight?: number;
+  headerRowHeight?: number;
+  showGridLines?: boolean;
+  gridLineColor?: string;
+  gridLineWidth?: number;
+  columns: TableColumnConfig[];
+  headerStyle?: HeaderStyleSettings;
+  bodyStyle?: TextStyleSettings;
+  title?: TitleSettings;
+}
+
+export interface RenderRow {
+  __rowId: string;
+  [key: string]: unknown;
+}
+
+export interface TextStyleSettings {
+  fontFamily?: string;
+  fontSize?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  textColor?: string;
+}
+
+export interface HeaderStyleSettings extends TextStyleSettings {
+  backgroundColor?: string;
+}
+
+export interface TitleSettings extends TextStyleSettings {
+  enabled?: boolean;
+  text?: string;
+  align?: Align;
+  show?: boolean;
+  height?: number;
+  backgroundColor?: string;
+}
