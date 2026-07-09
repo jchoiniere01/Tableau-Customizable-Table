@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { List, type RowComponentProps } from 'react-window';
 import { loadSettings } from '../tableau/settings';
+import * as XLSX from 'xlsx';
 import type {
   RenderRow,
   TableColumnConfig,
@@ -87,6 +88,16 @@ function compareValues(
   }
 }
 
+function sanitizeSheetName(value: string) {
+  const cleaned = (value || 'Sheet1').replace(/[:\\/?*\[\]]/g, '').trim();
+  return cleaned.slice(0, 31) || 'Sheet1';
+}
+
+function sanitizeFileName(value: string) {
+  return (value || 'table-export')
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
+    .trim() || 'table-export';
+}
 
 function getHeaderCellStyle(
   settings: TableSettings,
@@ -640,6 +651,7 @@ export default function DataTable() {
     return initialRows;
   }
 
+  
 
   const safeTableHeight = (() => {
     const container = containerRef.current;
@@ -1121,17 +1133,45 @@ export default function DataTable() {
     }
   }
 
-    async function handleExport() {
-      setExporting(true);
+  const handleExport = async () => {
+    try {
+      const sourceRows = await hydrateAllRows();
 
-      try {
-        window.alert('Export not implemented yet.');
-      } catch (err: any) {
-        setError(err.message || 'Export failed.');
-      } finally {
-        setExporting(false);
-      }
+      const exportRows = sourceRows.map((row) => {
+        const record: Record<string, string | number | boolean | null> = {};
+
+        enabledColumns.forEach((col) => {
+          const header = col.label?.trim() || col.fieldName;
+          const visible = isCellVisible(col, row);
+          record[header] = visible ? toDisplayString(row[col.fieldName]) : '';
+        });
+
+        return record;
+      });
+
+      const worksheet = XLSX.utils.json_to_sheet(exportRows);
+
+      worksheet['!cols'] = enabledColumns.map((col) => ({
+        wch: Math.max(10, Math.round((getColumnWidth(col) || 120) / 10))
+      }));
+
+      const workbook = XLSX.utils.book_new();
+
+      const exportTitle =
+        resolvedSettings.title?.text?.trim() ||
+        resolvedSettings.worksheetName ||
+        'Sheet1';
+
+      const sheetName = sanitizeSheetName(exportTitle);
+      const fileBase = sanitizeSheetName(exportTitle);
+            
+      XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+      XLSX.writeFile(workbook, `${fileBase}.xlsx`);
+    } catch (error) {
+      console.error('Export failed', error);
+      alert('Export failed. Check console for details.');
     }
+  };
 
 
   if (loading) {
