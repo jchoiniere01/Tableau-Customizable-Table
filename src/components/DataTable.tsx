@@ -116,6 +116,53 @@ function getHeaderCellStyle(
   };
 }
 
+function matchesValueRule(
+  rawValue: unknown,
+  rule: ValueColorRule
+): boolean {
+  const actualNumber =
+    typeof rawValue === 'number'
+      ? rawValue
+      : Number(rawValue);
+
+  const ruleNumber =
+    typeof rule.value === 'number'
+      ? rule.value
+      : Number(rule.value);
+
+  const ruleNumber2 =
+    typeof rule.value2 === 'number'
+      ? rule.value2
+      : Number(rule.value2);
+
+  const actualText = String(rawValue ?? '');
+  const ruleText = String(rule.value ?? '');
+
+  switch (rule.operator) {
+    case 'eq':
+      return actualText === ruleText;
+    case 'neq':
+      return actualText !== ruleText;
+    case 'gt':
+      return !Number.isNaN(actualNumber) && !Number.isNaN(ruleNumber) && actualNumber > ruleNumber;
+    case 'gte':
+      return !Number.isNaN(actualNumber) && !Number.isNaN(ruleNumber) && actualNumber >= ruleNumber;
+    case 'lt':
+      return !Number.isNaN(actualNumber) && !Number.isNaN(ruleNumber) && actualNumber < ruleNumber;
+    case 'lte':
+      return !Number.isNaN(actualNumber) && !Number.isNaN(ruleNumber) && actualNumber <= ruleNumber;
+    case 'between':
+      return (
+        !Number.isNaN(actualNumber) &&
+        !Number.isNaN(ruleNumber) &&
+        !Number.isNaN(ruleNumber2) &&
+        actualNumber >= ruleNumber &&
+        actualNumber <= ruleNumber2
+      );
+    default:
+      return false;
+  }
+}
 
 function getBodyCellStyle(
   settings: TableSettings,
@@ -129,7 +176,8 @@ function getBodyCellStyle(
     fontStyle: (column?.italic ?? global?.italic) ? 'italic' : 'normal',
     textDecoration: (column?.underline ?? global?.underline) ? 'underline' : 'none',
     textAlign: column?.align ?? 'left',
-    color: column?.staticValueColor ?? global?.textColor,
+    color: column?.bodyTextColor ?? global?.textColor ?? '#111827',
+    backgroundColor: column?.bodyBgColor ?? global?.backgroundColor ?? '#ffffff',
   };
 }
 
@@ -139,27 +187,56 @@ function matchesVisibilityRule(value: unknown, rule: VisibilityRule): boolean {
 }
 
 
-function matchesValueColorRule(value: unknown, rule: ValueColorRule): boolean {
-  if (rule.operator === 'between') {
-    const a = normalizeValue(value);
-    const min = normalizeValue(rule.value);
-    const max = normalizeValue(rule.value2);
+// function matchesValueColorRule(value: unknown, rule: ValueColorRule): boolean {
+//   if (rule.operator === 'between') {
+//     const a = normalizeValue(value);
+//     const min = normalizeValue(rule.value);
+//     const max = normalizeValue(rule.value2);
 
 
-    if (
-      typeof a === 'number' &&
-      typeof min === 'number' &&
-      typeof max === 'number'
-    ) {
-      return a >= min && a <= max;
-    }
+//     if (
+//       typeof a === 'number' &&
+//       typeof min === 'number' &&
+//       typeof max === 'number'
+//     ) {
+//       return a >= min && a <= max;
+//     }
 
 
-    return String(a) >= String(min) && String(a) <= String(max);
+//     return String(a) >= String(min) && String(a) <= String(max);
+//   }
+
+
+//   return compareValues(value, rule.operator, rule.value);
+// }
+
+function getValueBackgroundColor(
+  column: TableColumnConfig,
+  row: RenderRow
+): string | undefined {
+  const mode = column.valueBackgroundMode ?? 'none';
+
+  if (mode === 'none') return undefined;
+
+  if (mode === 'static') {
+    return column.staticBackgroundColor;
   }
 
+  if (mode === 'field' && column.valueBackgroundField) {
+    const raw = row[column.valueBackgroundField];
+    return typeof raw === 'string' && raw.trim() ? raw : undefined;
+  }
 
-  return compareValues(value, rule.operator, rule.value);
+  if (mode === 'rules') {
+    const cellValue = row[column.fieldName];
+    for (const rule of column.valueBackgroundRules ?? []) {
+      if (matchesValueRule(cellValue, rule)) {
+        return rule.color;
+      }
+    }
+  }
+
+  return undefined;
 }
 
 
@@ -177,41 +254,49 @@ function isTruthyVisibilityValue(value: unknown): boolean {
 }
 
 
-function getRuleColor(column: TableColumnConfig, row: RenderRow): string | undefined {
-  const sourceValue = row[column.fieldName];
+// function getRuleColor(column: TableColumnConfig, row: RenderRow): string | undefined {
+//   const sourceValue = row[column.fieldName];
 
 
-  for (const rule of column.valueColorRules ?? []) {
-    if (matchesValueColorRule(sourceValue, rule)) {
-      return rule.color;
+//   for (const rule of column.valueColorRules ?? []) {
+//     if (matchesValueColorRule(sourceValue, rule)) {
+//       return rule.color;
+//     }
+//   }
+
+
+//   return undefined;
+// }
+
+
+function getValueColor(
+    column: TableColumnConfig,
+    row: RenderRow
+  ): string | undefined {
+    const mode = column.valueColorMode ?? 'none';
+
+    if (mode === 'none') return undefined;
+
+    if (mode === 'static') {
+      return column.staticValueColor;
     }
-  }
 
-
-  return undefined;
-}
-
-
-function getValueColor(column: TableColumnConfig, row: RenderRow): string | undefined {
-  switch (column.valueColorMode) {
-    case 'static':
-      return column.staticValueColor || undefined;
-
-
-    case 'field': {
-      const raw = column.valueColorField ? row[column.valueColorField] : undefined;
+    if (mode === 'field' && column.valueColorField) {
+      const raw = row[column.valueColorField];
       return typeof raw === 'string' && raw.trim() ? raw : undefined;
     }
 
+    if (mode === 'rules') {
+      const cellValue = row[column.fieldName];
+      for (const rule of column.valueColorRules ?? []) {
+        if (matchesValueRule(cellValue, rule)) {
+          return rule.color;
+        }
+      }
+    }
 
-    case 'rules':
-      return getRuleColor(column, row);
-
-
-    default:
-      return undefined;
+    return undefined;
   }
-}
 
 
 function isCellVisible(column: TableColumnConfig, row: RenderRow): boolean {
@@ -435,7 +520,8 @@ function VirtualRow({
     >
       {columns.map((col, columnIndex) => {
         const visible = isCellVisible(col, row);
-        const color = getValueColor(col, row);
+        const valueColor = getValueColor(col, row);
+        const valueBackgroundColor = getValueBackgroundColor(col, row);
         const width = getColumnWidth(col);
         const bodyStyle = getBodyCellStyle(settings, col);
 
@@ -467,9 +553,13 @@ function VirtualRow({
               textAlign: col.align ?? 'left',
               overflow: 'hidden',
               lineHeight: 1.2,
-              background: '#ffffff',
               ...bodyStyle,
-              color: visible ? color ?? getBodyCellStyle(settings, col).color ?? '#111827' : 'transparent'
+              backgroundColor: visible
+                ? valueBackgroundColor ?? bodyStyle.backgroundColor ?? '#ffffff'
+                : bodyStyle.backgroundColor ?? '#ffffff',
+              color: visible
+                ? valueColor ?? bodyStyle.color ?? '#111827'
+                : 'transparent'
             }}
             title={visible ? toDisplayString(row[col.fieldName]) : ''}
           >
@@ -668,7 +758,8 @@ export default function DataTable() {
     const buffer = 4;
 
 
-    const maxBody = total - footer - header - errorBanner - buffer;
+    const titleBar = showTitle ? titleBarHeight : 0;
+    const maxBody = total - footer - header - titleBar - errorBanner - buffer;
 
 
     return Math.max(48, Math.min(tableHeight, maxBody));
@@ -970,8 +1061,10 @@ export default function DataTable() {
       const buffer = 6;
 
 
+      const titleBar = showTitle ? titleBarHeight : 0;
+
       const available =
-        total - header - footer - errorBanner - buffer;
+        total - header - footer - titleBar - errorBanner - buffer;
 
 
       setTableHeight(Math.max(48, available));
@@ -996,7 +1089,7 @@ export default function DataTable() {
       observer.disconnect();
       window.removeEventListener('resize', updateHeight);
     };
-  }, [effectiveHeaderRowHeight, error, rows.length]);
+  }, [effectiveHeaderRowHeight, error, rows.length, showTitle, titleBarHeight]);
 
 
 

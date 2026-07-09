@@ -70,6 +70,8 @@ function buildDefaultColumn(fieldName: string, index: number): TableColumnConfig
     visibilityRules: [],
     headerBgColor: '#f3f4f6',
     headerTextColor: '#111827',
+    bodyBgColor: '#ffffff',
+    bodyTextColor: '#111827',
 
     fontFamily: 'Arial, sans-serif',
     fontSize: 14,
@@ -86,6 +88,8 @@ function buildDefaultColumn(fieldName: string, index: number): TableColumnConfig
     headerWrapText: false,
   };
 }
+
+
 
 function getOperatorLabel(
   op: ValueColorRule['operator'] | VisibilityRule['operator']
@@ -140,6 +144,8 @@ function mergeColumns(
       headerUnderline: match.headerUnderline ?? false,
       wrapText: match.wrapText ?? false,
       headerWrapText: match.headerWrapText ?? false,
+      bodyBgColor: match.bodyBgColor ?? '#ffffff',
+      bodyTextColor: match.bodyTextColor ?? '#111827',
     };
   });
 }
@@ -495,6 +501,49 @@ export default function ConfigApp() {
         col.id === id ? { ...col, ...patch } : col
       )
     }));
+  }
+
+  function addBackgroundRule(columnId: string) {
+    updateColumn(columnId, {
+      valueBackgroundRules: [
+        ...(selectedColumn?.valueBackgroundRules ?? []),
+        {
+          operator: 'eq',
+          value: '',
+          value2: '',
+          color: '#ffffff'
+        }
+      ]
+    });
+  }
+
+  function updateBackgroundRule(
+    columnId: string,
+    ruleIndex: number,
+    patch: Partial<ValueColorRule>
+  ) {
+    const column = settings.columns.find((c: TableColumnConfig) => c.id === columnId);
+    if (!column) return;
+
+    const nextRules = (column.valueBackgroundRules ?? []).map(
+      (rule: ValueColorRule, index: number) =>
+        index === ruleIndex ? { ...rule, ...patch } : rule
+    );
+
+    updateColumn(columnId, {
+      valueBackgroundRules: nextRules
+    });
+  }
+
+  function removeBackgroundRule(columnId: string, ruleIndex: number) {
+    const column = settings.columns.find((c: TableColumnConfig) => c.id === columnId);
+    if (!column) return;
+
+    updateColumn(columnId, {
+      valueBackgroundRules: (column.valueBackgroundRules ?? []).filter(
+        (_rule: ValueColorRule, index: number) => index !== ruleIndex
+      )
+    });
   }
 
   function addValueRule(columnId: string) {
@@ -1511,6 +1560,183 @@ export default function ConfigApp() {
                           <button
                             type="button"
                             onClick={() => removeValueRule(selectedColumn.id, ruleIndex)}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: 4 }}>Value Background Mode</label>
+                  <select
+                    value={selectedColumn.valueBackgroundMode ?? 'none'}
+                    onChange={(e) =>
+                      updateColumn(selectedColumn.id, {
+                        valueBackgroundMode: e.target.value as ValueColorMode
+                      })
+                    }
+                    style={{ width: '100%', padding: 8 }}
+                  >
+                    <option value="none">None</option>
+                    <option value="static">Static</option>
+                    <option value="field">Field</option>
+                    <option value="rules">Rules</option>
+                  </select>
+                </div>
+
+                {selectedColumn.valueBackgroundMode === 'static' && (
+                  <div>
+                    <label style={{ display: 'block', marginBottom: 4 }}>
+                      Static Background Color
+                    </label>
+                    <input
+                      type="color"
+                      value={selectedColumn.staticBackgroundColor ?? '#ffffff'}
+                      onChange={(e) =>
+                        updateColumn(selectedColumn.id, {
+                          staticBackgroundColor: e.target.value
+                        })
+                      }
+                      style={{ width: '100%', height: 40 }}
+                    />
+                  </div>
+                )}
+
+                {selectedColumn.valueBackgroundMode === 'field' && (
+                  <div>
+                    <label style={{ display: 'block', marginBottom: 4 }}>
+                      Background Color Field
+                    </label>
+                    <select
+                      value={selectedColumn.valueBackgroundField ?? ''}
+                      onChange={(e) =>
+                        updateColumn(selectedColumn.id, {
+                          valueBackgroundField: e.target.value
+                        })
+                      }
+                      style={{ width: '100%', padding: 8 }}
+                    >
+                      <option value="">Select field</option>
+                      {availableFields.map((field) => (
+                        <option key={field} value={field}>
+                          {field}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {selectedColumn.valueBackgroundMode === 'rules' && (
+                  <div
+                    style={{
+                      border: '1px solid #e5e7eb',
+                      borderRadius: 6,
+                      padding: 10,
+                      display: 'grid',
+                      gap: 8
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center'
+                      }}
+                    >
+                      <strong>Background Color Rules</strong>
+                      <button
+                        type="button"
+                        onClick={() => addBackgroundRule(selectedColumn.id)}
+                      >
+                        Add Rule
+                      </button>
+                    </div>
+
+                    {(selectedColumn.valueBackgroundRules ?? []).length === 0 ? (
+                      <div style={{ color: '#6b7280' }}>No background color rules defined.</div>
+                    ) : (
+                      (selectedColumn.valueBackgroundRules ?? []).map((rule, ruleIndex) => (
+                        <div
+                          key={`${selectedColumn.id}-background-rule-${ruleIndex}`}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '120px 1fr 1fr 100px 80px',
+                            gap: 8,
+                            alignItems: 'end'
+                          }}
+                        >
+                          <div>
+                            <label style={{ display: 'block', marginBottom: 4 }}>
+                              Operator
+                            </label>
+                            <select
+                              value={rule.operator}
+                              onChange={(e) =>
+                                updateBackgroundRule(selectedColumn.id, ruleIndex, {
+                                  operator: e.target.value as ValueColorRule['operator']
+                                })
+                              }
+                              style={{ width: '100%', padding: 8 }}
+                            >
+                              {VALUE_OPERATORS.map((op) => (
+                                <option key={op} value={op}>
+                                  {getOperatorLabel(op)}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label style={{ display: 'block', marginBottom: 4 }}>Value</label>
+                            <input
+                              type="text"
+                              value={rule.value ?? ''}
+                              onChange={(e) =>
+                                updateBackgroundRule(selectedColumn.id, ruleIndex, {
+                                  value: e.target.value
+                                })
+                              }
+                              style={{ width: '100%', padding: 8 }}
+                            />
+                          </div>
+
+                          <div>
+                            <label style={{ display: 'block', marginBottom: 4 }}>
+                              Value 2
+                            </label>
+                            <input
+                              type="text"
+                              value={rule.value2 ?? ''}
+                              disabled={rule.operator !== 'between'}
+                              onChange={(e) =>
+                                updateBackgroundRule(selectedColumn.id, ruleIndex, {
+                                  value2: e.target.value
+                                })
+                              }
+                              style={{ width: '100%', padding: 8 }}
+                            />
+                          </div>
+
+                          <div>
+                            <label style={{ display: 'block', marginBottom: 4 }}>Color</label>
+                            <input
+                              type="color"
+                              value={rule.color}
+                              onChange={(e) =>
+                                updateBackgroundRule(selectedColumn.id, ruleIndex, {
+                                  color: e.target.value
+                                })
+                              }
+                              style={{ width: '100%', height: 40 }}
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => removeBackgroundRule(selectedColumn.id, ruleIndex)}
                           >
                             Remove
                           </button>

@@ -1,5 +1,5 @@
 export type Align = 'left' | 'center' | 'right';
-export type ValueColorMode = 'static' | 'rules' | 'field';
+export type ValueColorMode = 'none' | 'static' | 'rules' | 'field';
 export type VisibilityMode = 'always' | 'rules' | 'field';
 
 export interface ValueColorRule {
@@ -46,18 +46,26 @@ export interface TableColumnConfig {
 
   headerBgColor?: string;
   headerTextColor?: string;
+  bodyBgColor?: string;
+  bodyTextColor?: string;
 
   sortable?: boolean;
   searchable?: boolean;
 
-  valueColorMode?: 'none' | 'static' | 'field' | 'rules';
+  valueColorMode?: ValueColorMode;
   staticValueColor?: string;
   valueColorField?: string;
   valueColorRules?: ValueColorRule[];
 
-  visibilityMode?: 'always' | 'field' | 'rules';
+  valueBackgroundMode?: ValueColorMode;
+  staticBackgroundColor?: string;
+  valueBackgroundField?: string;
+  valueBackgroundRules?: ValueColorRule[];
+
+  visibilityMode?: VisibilityMode;
   visibilityField?: string;
   visibilityRules?: VisibilityRule[];
+
   headerWrapText?: boolean;
   wrapText?: boolean;
 }
@@ -88,6 +96,7 @@ export interface TextStyleSettings {
   italic?: boolean;
   underline?: boolean;
   textColor?: string;
+  backgroundColor?: string;
 }
 
 export interface HeaderStyleSettings extends TextStyleSettings {
